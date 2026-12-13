@@ -42,6 +42,7 @@ export const en = {
     expensesVsProfit: "Expenses vs profit",
     notTraceable: "Not traceable",
     createOrder: "Create order",
+    expiryDates: "Expire dates",
   } as Record<string, string>,
 }
 
@@ -88,5 +89,6 @@ export const it: typeof en = {
     expensesVsProfit: "Spese e profitti",
     notTraceable: "Non tracciabili",
     createOrder: "Crea ordine",
+    expiryDates: "Date di scadenza",
   },
 }

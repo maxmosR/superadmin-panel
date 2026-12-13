@@ -22,6 +22,7 @@ export const ADMIN_NAV_ITEMS = [
   { key: "expensesVsProfit", label: "Expenses vs Profit" },
   { key: "notTraceable", label: "Not Traceable" },
   { key: "createOrder", label: "Create Order" },
+  { key: "expiryDates", label: "Expire dates" },
 ] as const
 
 export type AdminNavKey = (typeof ADMIN_NAV_ITEMS)[number]["key"]
