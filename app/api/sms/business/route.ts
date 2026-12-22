@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server"
 import { requireOperator } from "@/lib/require-operator"
 import { createAdminClient } from "@/lib/supabase-admin"
+import { selectAliases } from "@/lib/sms-aliases"
 import {
-  ALIAS_SELECT,
   EMPTY_USAGE,
   maskPhone,
   rangeFromParams,
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
   let messagesQ = supabase
     .from("sms_logs")
     .select(
-      "id, purpose, channel, recipient_phone, sender, status, delivery_state, error_code, segment_count, total_price, provider_message_id, requested_at, sent_at, delivered_at",
+      "id, provider, purpose, channel, recipient_phone, sender, status, delivery_state, error_code, segment_count, total_price, provider_message_id, requested_at, sent_at, delivered_at",
     )
     .eq("business_id", businessId)
     .neq("provider", "dry_run")
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
 
   const [biz, aliases, inRange, month, total, messages] = await Promise.all([
     supabase.from("businesses").select("business_id, business_name, slug, whatsapp_number, phone, deleted").eq("business_id", businessId).maybeSingle(),
-    supabase.from("sms_sender_aliases").select(ALIAS_SELECT).eq("business_id", businessId).order("updated_at", { ascending: false }),
+    selectAliases(supabase, businessId),
     supabase.rpc("sms_usage_totals", { p_from: range.from, p_to: range.to }),
     supabase.rpc("sms_usage_totals", { p_from: romeDayStart(romeMonthStartDay()), p_to: null }),
     supabase.rpc("sms_usage_totals", { p_from: null, p_to: null }),
@@ -79,6 +79,7 @@ export async function GET(request: Request) {
 
   const rows: SmsMessageRow[] = (messages.data ?? []).map((m) => ({
     id: m.id as string,
+    provider: (m.provider as string | null) ?? null,
     purpose: m.purpose as string,
     channel: m.channel as string,
     recipient: maskPhone(m.recipient_phone as string | null),

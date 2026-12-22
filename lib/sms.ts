@@ -2,12 +2,21 @@
 // and their routes. Aliases live in sms_sender_aliases (written only by the
 // operator-sms-alias / openapi-sms-webhook Edge Functions); every SMS is a
 // sms_logs row.
+//
+// Two providers share the table (sms_sender_aliases.provider, backend
+// migration 20261222120000): OpenAPI.com aliases (registered with PEC and
+// website, reviewed by OpenAPI) and SMSAPI.com sender names (a name only,
+// activated by SMSAPI's support; no sandbox, so always "production").
+
+export type SmsProvider = "openapi_sms" | "smsapi"
 
 export type AliasState = "PENDING" | "APPROVED" | "REJECTED" | "PATCH_REQUIRED" | "DELETING" | "DELETED"
 
 export interface SmsAlias {
   id: string
   business_id: string
+  /** Missing on a database without the provider migration: then OpenAPI. */
+  provider?: SmsProvider
   environment: "sandbox" | "production"
   openapi_sender_id: string
   sender: string
@@ -27,8 +36,12 @@ export interface SmsAlias {
   updated_at: string
 }
 
-export const ALIAS_SELECT =
+/** The alias columns before the provider migration (every row is OpenAPI). */
+export const ALIAS_SELECT_LEGACY =
   "id, business_id, environment, openapi_sender_id, sender, country_code, state, reject_reason, patch_requests, registration_data, last_synced_at, created_at, updated_at"
+
+export const ALIAS_SELECT =
+  "id, business_id, provider, environment, openapi_sender_id, sender, country_code, state, reject_reason, patch_requests, registration_data, last_synced_at, created_at, updated_at"
 
 export interface SmsUsage {
   messages: number
@@ -42,6 +55,8 @@ export const EMPTY_USAGE: SmsUsage = { messages: 0, sms_parts: 0, delivered: 0, 
 
 export interface SmsMessageRow {
   id: string
+  /** openapi_sms, smsapi or dry_run. */
+  provider: string | null
   purpose: string
   channel: string
   recipient: string | null
@@ -77,6 +92,24 @@ export function maskPhone(phone: string | null | undefined): string | null {
 export function currentAlias<T extends Pick<SmsAlias, "state" | "updated_at">>(aliases: T[]): T | null {
   const sorted = [...aliases].sort((a, b) => b.updated_at.localeCompare(a.updated_at))
   return sorted.find((a) => a.state !== "DELETED" && a.state !== "REJECTED") ?? sorted[0] ?? null
+}
+
+/** The rows of one provider (rows without a provider are OpenAPI). */
+export function aliasesOf<T extends Pick<SmsAlias, "provider">>(aliases: T[], provider: SmsProvider): T[] {
+  return aliases.filter((a) => (a.provider ?? "openapi_sms") === provider)
+}
+
+/** True for a state that can text (or will, once approved): not DELETED / REJECTED. */
+export function isLiveAlias(a: Pick<SmsAlias, "state"> | null | undefined): boolean {
+  return !!a && a.state !== "DELETED" && a.state !== "REJECTED"
+}
+
+/**
+ * A sender name both providers accept (the backend's rule, stricter than
+ * SMSAPI's own): 3–11 letters, digits or spaces, at least one letter.
+ */
+export function isValidSenderName(name: string): boolean {
+  return /^[A-Za-z0-9 ]{3,11}$/.test(name) && /[A-Za-z]/.test(name)
 }
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/

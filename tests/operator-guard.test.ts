@@ -37,6 +37,8 @@ import * as sms from "@/app/api/sms/route"
 import * as smsBusiness from "@/app/api/sms/business/route"
 import * as smsAlias from "@/app/api/sms/alias/route"
 import * as smsOpenapi from "@/app/api/sms/openapi/route"
+import * as smsSmsapi from "@/app/api/sms/smsapi/route"
+import * as smsSmsapiSenders from "@/app/api/sms/smsapi/senders/route"
 import * as fiscalSettings from "@/app/api/businesses/fiscal-settings/route"
 import * as tracking from "@/app/api/businesses/tracking/route"
 import * as orderDevices from "@/app/api/businesses/order-devices/route"
@@ -330,6 +332,10 @@ const allHandlers: Array<[string, () => Promise<Response>]> = [
   ["GET /api/finance/balance", () => financeBalance.GET()],
   // The OpenAPI account's aliases: also forwarded to operator-sms-alias.
   ["GET /api/sms/openapi", () => smsOpenapi.GET()],
+  // The SMSAPI account's status (credit, test mode, provider in use): forwarded to operator-sms-alias.
+  ["GET /api/sms/smsapi", () => smsSmsapi.GET()],
+  // Sender names on the SMSAPI account, read live: also forwarded to operator-sms-alias.
+  ["GET /api/sms/smsapi/senders", () => smsSmsapiSenders.GET()],
   [
     "POST /api/sms/openapi",
     () => smsOpenapi.POST(jsonRequest("POST", "http://localhost/api/sms/openapi", { action: "delete", openapi_id: "s1" })),

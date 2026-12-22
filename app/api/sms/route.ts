@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server"
 import { requireOperator } from "@/lib/require-operator"
 import { createAdminClient } from "@/lib/supabase-admin"
+import { selectAliases } from "@/lib/sms-aliases"
 import {
-  ALIAS_SELECT,
+  aliasesOf,
   currentAlias,
   EMPTY_USAGE,
   isMissingSmsSchema,
@@ -43,7 +44,7 @@ export async function GET() {
   const monthStart = romeDayStart(romeMonthStartDay())
   const [biz, aliases, month, total] = await Promise.all([
     supabase.from("businesses").select("business_id, business_name, slug, whatsapp_number, phone").eq("deleted", false).order("business_name"),
-    supabase.from("sms_sender_aliases").select(ALIAS_SELECT),
+    selectAliases(supabase),
     supabase.rpc("sms_usage_totals", { p_from: monthStart, p_to: null }),
     supabase.rpc("sms_usage_totals", { p_from: null, p_to: null }),
   ])
@@ -63,7 +64,9 @@ export async function GET() {
     business_name: b.business_name as string,
     slug: b.slug as string,
     whatsapp_set: !!(b.whatsapp_number || b.phone),
-    alias: currentAlias(aliasRows.filter((a) => a.business_id === b.business_id)),
+    // The OpenAPI alias and the SMSAPI sender, each its live one else its newest.
+    alias: currentAlias(aliasesOf(aliasRows.filter((a) => a.business_id === b.business_id), "openapi_sms")),
+    smsapi: currentAlias(aliasesOf(aliasRows.filter((a) => a.business_id === b.business_id), "smsapi")),
     usage_month: monthBy.get(b.business_id as string) ?? EMPTY_USAGE,
     usage_total: totalBy.get(b.business_id as string) ?? EMPTY_USAGE,
   }))

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { Loader2, RefreshCw, Trash2 } from "lucide-react"
+import { Loader2, RefreshCw, Trash2, Unlink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useI18n } from "@/lib/i18n/client"
 import type { Messages } from "@/lib/i18n/messages"
 import {
+  aliasesOf,
   currentAlias,
   formatEuro,
   removalPlan,
@@ -24,6 +25,7 @@ import {
 import { ConsoleShell, PageHead } from "../console-shell"
 import { useConfirm } from "../confirm-dialog"
 import { aliasErrorText, AliasStateBadge, formatDateTime } from "./sms-shared"
+import { SmsapiSenderCard } from "./sms-smsapi-card"
 
 interface Detail {
   business: { business_id: string; business_name: string; slug: string; whatsapp_number: string | null; phone: string | null }
@@ -159,7 +161,7 @@ export function SmsBusinessDetail({ businessId, adminEmail = null }: { businessI
     void load()
   }, [load])
 
-  const act = async (action: "create" | "refresh" | "patch" | "remove", extra: Record<string, unknown> = {}) => {
+  const act = async (action: "create" | "refresh" | "patch" | "remove" | "unlink", extra: Record<string, unknown> = {}) => {
     setBusy(action)
     setError("")
     setNotice("")
@@ -180,6 +182,8 @@ export function SmsBusinessDetail({ businessId, adminEmail = null }: { businessI
             : d.createdPending
           : action === "patch"
             ? d.patched
+            : action === "unlink"
+              ? d.unlinked
             : action === "remove"
               ? j.openapi === "deleted"
                 ? d.removedDeleted
@@ -232,9 +236,35 @@ export function SmsBusinessDetail({ businessId, adminEmail = null }: { businessI
     if (ok) void act("remove", { alias_id: target.id })
   }
 
-  const alias = detail ? currentAlias(detail.aliases) : null
+  // Dissociating: the restaurant stops using the alias; OpenAPI keeps it.
+  const askUnlink = async (target: SmsAlias) => {
+    const ok = await confirm({
+      title: fmt(a.unlinkTitle, { restaurant: detail?.business.business_name ?? "", sender: target.sender }),
+      description: (
+        <div className="space-y-2 text-sm">
+          <p>{a.unlinkWhat}</p>
+          {target.state === "APPROVED" &&
+            (activeSmsapi ? (
+              <p>{fmt(a.unlinkToSmsapi, { sender: activeSmsapi.sender })}</p>
+            ) : (
+              <p className="font-medium text-destructive">{a.unlinkStops}</p>
+            ))}
+          <p className="text-muted-foreground">{a.unlinkKept}</p>
+        </div>
+      ),
+      confirmLabel: a.unlinkConfirm,
+      destructive: target.state === "APPROVED" && !activeSmsapi,
+    })
+    if (ok) void act("unlink", { alias_id: target.id })
+  }
+
+  // This card is the OpenAPI alias; the SMSAPI sender has its own card below.
+  const openapiAliases = detail ? aliasesOf(detail.aliases, "openapi_sms") : []
+  const smsapiAliases = detail ? aliasesOf(detail.aliases, "smsapi") : []
+  const alias = detail ? currentAlias(openapiAliases) : null
+  const activeSmsapi = smsapiAliases.find((x) => x.state === "APPROVED") ?? null
   const live = alias && alias.state !== "DELETED" && alias.state !== "REJECTED" ? alias : null
-  const history = detail?.aliases.filter((a) => a.id !== alias?.id) ?? []
+  const history = openapiAliases.filter((a) => a.id !== alias?.id)
   const a = t.sms.alias
   const m = t.sms.messages
 
@@ -340,6 +370,11 @@ export function SmsBusinessDetail({ businessId, adminEmail = null }: { businessI
                         {a.refresh}
                       </Button>
                     )}
+                    {/* Our link only: the alias stays at OpenAPI. */}
+                    <Button variant="outline" disabled={!!busy} onClick={() => void askUnlink(alias)}>
+                      {busy === "unlink" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Unlink className="h-4 w-4" aria-hidden />}
+                      {a.unlink}
+                    </Button>
                     {/* Any state: the dialog says what is deleted and what is kept. */}
                     <Button variant="destructive" disabled={!!busy} onClick={() => void askRemove(alias)}>
                       {busy === "remove" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
@@ -400,6 +435,11 @@ export function SmsBusinessDetail({ businessId, adminEmail = null }: { businessI
               </CardContent>
             </Card>
 
+            {/* /sms/smsapi links here with #smsapi. */}
+            <div id="smsapi" className="scroll-mt-20">
+              <SmsapiSenderCard businessId={businessId} aliases={smsapiAliases} suggestedName={alias?.sender ?? null} onChanged={load} />
+            </div>
+
             {/* Usage */}
             <Card>
               <CardHeader>
@@ -447,6 +487,7 @@ export function SmsBusinessDetail({ businessId, adminEmail = null }: { businessI
                           <TableHead>{m.cols.purpose}</TableHead>
                           <TableHead>{m.cols.to}</TableHead>
                           <TableHead>{m.cols.sender}</TableHead>
+                          <TableHead>{m.cols.provider}</TableHead>
                           <TableHead>{m.cols.status}</TableHead>
                           <TableHead className="text-right">{m.cols.parts}</TableHead>
                           <TableHead className="text-right">{m.cols.cost}</TableHead>
@@ -462,6 +503,7 @@ export function SmsBusinessDetail({ businessId, adminEmail = null }: { businessI
                             </TableCell>
                             <TableCell className="whitespace-nowrap font-mono text-xs">{row.recipient ?? "—"}</TableCell>
                             <TableCell className="font-mono text-xs">{row.sender ?? "—"}</TableCell>
+                            <TableCell className="text-xs">{row.provider ? (t.sms.smsapi.providers[row.provider] ?? row.provider) : "—"}</TableCell>
                             <TableCell>
                               <div>{row.delivery_state ?? (row.status === "SUCCESS" ? m.sent : row.status === "FAILED" ? m.failed : m.pending)}</div>
                               {row.error_code && <div className="text-xs text-destructive">{row.error_code}</div>}

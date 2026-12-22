@@ -18,6 +18,8 @@ interface Row {
   slug: string
   whatsapp_set: boolean
   alias: SmsAlias | null
+  /** The SMSAPI sender (null when none, or on a backend without providers). */
+  smsapi?: SmsAlias | null
   usage_month: SmsUsage
   usage_total: SmsUsage
 }
@@ -50,7 +52,8 @@ export function SmsOverview({ adminEmail = null }: { adminEmail?: string | null 
     void load()
   }, [load])
 
-  const blocked = rows.filter((r) => r.alias?.state !== "APPROVED").length
+  // The backend lets phone codes through with any APPROVED sender, OpenAPI or SMSAPI.
+  const blocked = rows.filter((r) => r.alias?.state !== "APPROVED" && r.smsapi?.state !== "APPROVED").length
   const usage = (u: SmsUsage) => (
     <div className="text-right tabular-nums">
       <div>{fmt(t.sms.usageLine, { messages: u.messages, parts: u.sms_parts })}</div>
@@ -64,9 +67,14 @@ export function SmsOverview({ adminEmail = null }: { adminEmail?: string | null 
         title={t.sms.title}
         description={t.sms.description}
         action={
-          <Button asChild variant="outline">
-            <Link href="/sms/openapi">{t.sms.openapi.link}</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link href="/sms/openapi">{t.sms.openapi.link}</Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href="/sms/smsapi">{t.sms.smsapi.link}</Link>
+            </Button>
+          </div>
         }
       />
 
@@ -98,6 +106,7 @@ export function SmsOverview({ adminEmail = null }: { adminEmail?: string | null 
                     <TableHead>{t.sms.cols.restaurant}</TableHead>
                     <TableHead>{t.sms.cols.sender}</TableHead>
                     <TableHead>{t.sms.cols.state}</TableHead>
+                    <TableHead>{t.sms.cols.smsapi}</TableHead>
                     <TableHead className="text-right">{t.sms.cols.month}</TableHead>
                     <TableHead className="text-right">{t.sms.cols.total}</TableHead>
                     <TableHead className="text-right">{t.sms.cols.actions}</TableHead>
@@ -119,6 +128,18 @@ export function SmsOverview({ adminEmail = null }: { adminEmail?: string | null 
                       </TableCell>
                       <TableCell>
                         <AliasStateBadge state={r.alias?.state} t={t} />
+                      </TableCell>
+                      <TableCell className="text-sm">
+                        {r.smsapi ? (
+                          <>
+                            <span className="font-mono">{r.smsapi.sender}</span>
+                            <div className="text-xs text-muted-foreground">
+                              {t.sms.smsapi.states[r.smsapi.state] ?? t.sms.states[r.smsapi.state]}
+                            </div>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
                       </TableCell>
                       <TableCell>{usage(r.usage_month)}</TableCell>
                       <TableCell>{usage(r.usage_total)}</TableCell>

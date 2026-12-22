@@ -45,9 +45,15 @@ export function aliasErrorText(
     case "already_linked":
     case "not_italian_alias":
       return e[j.error]
+    case "not_supported":
+      return e.not_supported
+    case "smsapi_error":
+      // The token lacks the sender-names permission, or the account doesn't have it activated.
+      if (j.code === "smsapi_access_forbidden" || j.code === "smsapi_401") return e.smsapi_forbidden
+    // falls through
     case "openapi_error": {
       const detail = `${j.code ? ` (${j.code})` : ""}${j.message ? `: ${j.message}` : ""}`
-      return fmt(e.openapi_error, { detail })
+      return fmt(j.error === "smsapi_error" ? e.smsapi_error : e.openapi_error, { detail })
     }
     default:
       return fmt(e.failed, { detail: j.error ? ` (${j.error})` : "" })
