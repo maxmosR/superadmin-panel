@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Circle, CircleAlert, Copy, ExternalLink, Loader2, MapPinned, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PhoneInput } from "@/components/phone-input"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { getReadiness, type Readiness, type SetupStep } from "@/lib/readiness"
@@ -355,7 +356,7 @@ export function RestaurantSetup({ businessId, adminEmail, rootDomain }: { busine
                 </Field>
                 <Field label={t.edit.taxId}>{(p) => <Input {...p} value={v.tax_id} onChange={(e) => set("tax_id", e.target.value)} />}</Field>
                 <Field label={t.edit.phone}>
-                  {(p) => <Input {...p} type="tel" value={v.phone} onChange={(e) => set("phone", e.target.value)} />}
+                  {(p) => <PhoneInput {...p} value={v.phone} onChange={(phone) => set("phone", phone)} />}
                 </Field>
                 <Field label={t.edit.email} error={err.email}>
                   {(p) => <Input {...p} type="email" value={v.email} onChange={(e) => set("email", e.target.value)} />}
@@ -400,12 +401,11 @@ export function RestaurantSetup({ businessId, adminEmail, rootDomain }: { busine
                 </Field>
                 <Field label={t.edit.whatsapp} hint={t.edit.whatsappHint} error={err.whatsapp_number}>
                   {(p) => (
-                    <Input
+                    <PhoneInput
                       {...p}
                       value={v.whatsapp_number}
-                      inputMode="tel"
-                      placeholder="+39 333 123 4567"
-                      onChange={(e) => set("whatsapp_number", e.target.value)}
+                      placeholder="333 123 4567"
+                      onChange={(whatsapp) => set("whatsapp_number", whatsapp)}
                     />
                   )}
                 </Field>

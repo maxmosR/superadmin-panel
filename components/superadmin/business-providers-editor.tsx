@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PhoneInput } from "@/components/phone-input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -223,15 +224,14 @@ export function BusinessProvidersEditor({ businessId, onDirty }: { businessId: s
                       <Label htmlFor={`${panelId}-csn`} className="text-xs">
                         {t.providers.serviceNumber}
                       </Label>
-                      <Input
+                      <PhoneInput
                         id={`${panelId}-csn`}
-                        type="tel"
                         value={d.customer_service_number}
                         disabled={saving}
                         placeholder={
-                          p.default_customer_service_number ? fmt(t.providers.defaultValue, { v: p.default_customer_service_number }) : "+39 …"
+                          p.default_customer_service_number ? fmt(t.providers.defaultValue, { v: p.default_customer_service_number }) : "800 123 456"
                         }
-                        onChange={(e) => set(p.provider_id, { customer_service_number: e.target.value })}
+                        onChange={(v) => set(p.provider_id, { customer_service_number: v })}
                       />
                     </div>
                   </div>

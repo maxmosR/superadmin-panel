@@ -3,6 +3,7 @@
 import { cloneElement, useCallback, useEffect, useId, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PhoneInput } from "@/components/phone-input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -297,11 +298,10 @@ export function ProvidersManager() {
                   </Field>
                 ))}
                 <Field label={t.providers.serviceNumber}>
-                  <Input
-                    type="tel"
+                  <PhoneInput
                     value={form.default_customer_service_number}
-                    onChange={(e) => set("default_customer_service_number", e.target.value)}
-                    placeholder="+39 …"
+                    onChange={(v) => set("default_customer_service_number", v)}
+                    placeholder="800 123 456"
                   />
                 </Field>
               </div>
